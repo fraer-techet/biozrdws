@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>zrdws</title>
+
+<!-- ===== ШРИФТЫ GOOGLE FONTS: Unbounded (заголовки/ник) + JetBrains Mono (основной текст) ===== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+/* ============ БАЗА ============ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+	height: 100%;
+	background: #0a0a0a;
+	font-family: 'JetBrains Mono', monospace;
+	color: #eaeaea;
+	overflow-x: hidden;
+}
+
+/* лёгкое неоновое свечение фона за карточкой */
+body::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	background:
+		radial-gradient(600px 400px at 50% 20%, rgba(255, 122, 26, 0.07), transparent 70%),
+		radial-gradient(500px 400px at 80% 90%, rgba(120, 90, 255, 0.05), transparent 70%);
+	pointer-events: none;
+	z-index: 0;
+}
+
+/* ============ ВХОДНОЙ ОВЕРЛЕЙ "тыкни" ============ */
+#overlay {
+	position: fixed;
+	inset: 0;
+	background: #050505;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 1000;
+	cursor: pointer;
+	transition: opacity 0.8s ease, visibility 0.8s ease;
+}
+#overlay.hidden {
+	opacity: 0;
+	visibility: hidden;
+}
+#overlay span {
+	font-family: 'Unbounded', sans-serif;
+	font-weight: 700;
+	font-size: clamp(22px, 5vw, 42px);
+	letter-spacing: 0.35em;
+	text-transform: lowercase;
+	color: #fff;
+	animation: blink 1.6s ease-in-out infinite;
+	text-shadow: 0 0 24px rgba(255, 122, 26, 0.55);
+	user-select: none;
+}
+@keyframes blink {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.15; }
+}
+
+/* ============ СНЕЖИНКИ (CANVAS) ============ */
+#snow {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	z-index: 1;
+}
+
+/* ============ КАРТОЧКА ============ */
+.wrap {
+	position: relative;
+	z-index: 2;
+	min-height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 40px 16px;
+}
+
+.card {
+	width: 100%;
+	max-width: 440px;
+	background: rgba(255, 255, 255, 0.04);
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-radius: 18px;
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+	overflow: hidden;
+}
+
+/* ---- Баннер (GIF) ---- */
+.banner-box {
+	position: relative;
+	height: 150px;
+	background: linear-gradient(120deg, #1c1c1c, #2a1a0e 50%, #171717); /* фолбэк, если гифка не загрузилась */
+}
+#banner {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+/* бейджи поверх баннера (справа) */
+.badges {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+	display: flex;
+	gap: 8px;
+}
+.badge {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 500;
+	padding: 6px 11px;
+	border-radius: 999px;
+	background: rgba(10, 10, 10, 0.55);
+	border: 1px solid rgba(255, 255, 255, 0.10);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	color: #f2f2f2;
+}
+
+/* ---- Шапка: аватарка + ник (на стыке баннера и карточки) ---- */
+.head {
+	position: relative;
+	padding: 0 22px;
+	display: flex;
+	align-items: flex-end;
+	gap: 16px;
+	margin-top: -44px; /* аватарка наезжает на баннер */
+}
+.avatar {
+	width: 92px;
+	height: 92px;
+	border-radius: 50%;
+	object-fit: cover;
+	border: 3px solid rgba(255, 255, 255, 0.85);
+	box-shadow: 0 0 22px rgba(255, 122, 26, 0.35);
+	background: linear-gradient(135deg, #2b2b2b, #171717); /* фолбэк */
+	flex-shrink: 0;
+}
+.nick {
+	font-family: 'Unbounded', sans-serif;
+	font-weight: 900;
+	font-size: 30px;
+	line-height: 1.1;
+	padding-bottom: 8px;
+	color: #ffffff;
+	text-shadow: 0 0 18px rgba(255, 122, 26, 0.45);
+	letter-spacing: 0.02em;
+}
+
+/* ---- Основной текст ---- */
+.bio {
+	padding: 18px 24px 6px;
+	font-size: 14px;
+	line-height: 1.85;
+	color: rgba(255, 255, 255, 0.82);
+	text-align: center;
+}
+
+/* ---- Локация ---- */
+.location {
+	text-align: center;
+	margin-top: 12px;
+	font-size: 13px;
+	color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---- Соцсети ---- */
+.socials {
+	display: flex;
+	justify-content: center;
+	gap: 18px;
+	padding: 18px 0 6px;
+}
+.social {
+	width: 52px;
+	height: 52px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(255, 122, 26, 0.10);
+	border: 1px solid rgba(255, 122, 26, 0.45);
+	color: #ff8a2b;
+	cursor: pointer;
+	transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+	text-decoration: none;
+}
+.social svg {
+	width: 24px;
+	height: 24px;
+	fill: currentColor;
+}
+.social:hover {
+	transform: translateY(-3px) scale(1.06);
+	background: rgba(255, 122, 26, 0.22);
+	box-shadow: 0 0 22px rgba(255, 122, 26, 0.75), 0 0 46px rgba(255, 122, 26, 0.35);
+}
+
+/* ---- Плеер (кнопка музыки) ---- */
+.player {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	background: rgba(10, 10, 10, 0.55);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	color: #fff;
+	font-size: 15px;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition: box-shadow 0.25s ease;
+}
+.player:hover { box-shadow: 0 0 16px rgba(255, 122, 26, 0.6); }
+
+/* ---- Нижняя плашка ---- */
+.footer {
+	margin-top: 18px;
+	padding: 12px;
+	text-align: center;
+	font-size: 12px;
+	color: rgba(255, 255, 255, 0.45);
+	border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* ---- Тост "Copied" ---- */
+#toast {
+	position: fixed;
+	left: 50%;
+	bottom: 34px;
+	transform: translateX(-50%) translateY(20px);
+	background: rgba(20, 20, 20, 0.92);
+	border: 1px solid rgba(255, 122, 26, 0.5);
+	color: #fff;
+	font-size: 13px;
+	padding: 11px 20px;
+	border-radius: 999px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.3s ease, transform 0.3s ease;
+	z-index: 2000;
+	box-shadow: 0 0 20px rgba(255, 122, 26, 0.3);
+}
+#toast.show {
+	opacity: 1;
+	transform: translateX(-50%) translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#overlay span { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ ВХОДНОЙ ЭКРАН ============ -->
+<div id="overlay"><span>тыкни</span></div>
+
+<!-- ============ СНЕЖИНКИ ============ -->
+<canvas id="snow"></canvas>
+
+<!-- ============ ФОНОВАЯ МУЗЫКА ============ -->
+<!-- ССЫЛКА НА MP3 -->
+<audio id="music" loop src="https://www.image2url.com/r2/default/audio/1785454908792-4bf2cb5b-e697-4fbd-83b8-1fd6f51e579b.mp3"></audio>
+
+<!-- ============ КАРТОЧКА ============ -->
+<div class="wrap">
+	<div class="card">
+
+		<!-- 1. Баннер -->
+		<div class="banner-box">
+			<!-- БАННЕР: это mp4-видео, поэтому вместо <img> используется <video autoplay loop muted> — ведёт себя как гифка -->
+			<video id="banner" src="https://www.image2url.com/r2/default/videos/1785455058798-3f04b73a-2349-4010-bfc9-30696b209a39.mp4" autoplay loop muted playsinline onerror="this.style.display='none'"></video>
+
+			<!-- Плеер (па��за/плей музыки) -->
+			<button class="player" id="playerBtn" title="музыка" aria-label="Включить или выключить музыку">♪</button>
+
+			<!-- Бейджи: просмотры + айди -->
+			<div class="badges">
+				<div class="badge">👁 <span id="views">…</span></div>
+				<div class="badge"># 29648</div>
+			</div>
+		</div>
+
+		<!-- Аватарка + ник -->
+		<div class="head">
+			<!-- ССЫЛКА НА АВАТАРКУ -->
+			<img class="avatar" src="https://i.ibb.co/vvM1sHBy/file-000000007d2c8210b403d6102b6170b6.png" alt="zrdws" onerror="this.src='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='">
+			<div class="nick">zrdws</div>
+		</div>
+
+		<!-- 2. Основной текст -->
+		<div class="bio">
+			привет,люблю пастить &amp; вайбкодить<br>
+			дипсик это болезнь&lt;*<br>
+			токены кончаются уже завтра<br>
+			живу в селе я ровный поц
+		</div>
+
+		<!-- 3. Локация -->
+		<div class="location">📍 село ровное</div>
+
+		<!-- Соцсети -->
+		<div class="socials">
+			<!-- Telegram -->
+			<a class="social" href="https://t.me/nullpntr_c" target="_blank" rel="noopener" title="Telegram" aria-label="Telegram">
+				<svg viewBox="0 0 24 24"><path d="M9.04 15.31l-.37 5.25c.53 0 .76-.23 1.04-.5l2.5-2.39 5.18 3.79c.95.52 1.62.25 1.88-.88l3.4-15.95c.3-1.4-.51-1.95-1.44-1.61L1.28 10.7c-1.36.53-1.34 1.29-.23 1.63l5.1 1.59L17.99 6.5c.56-.37 1.07-.17.65.2L9.04 15.31z"/></svg>
+			</a>
+			<!-- Discord: копирует ник в буфер -->
+			<button class="social" id="discordBtn" title="Discord: voqinu" aria-label="Скопировать ник Discord">
+				<svg viewBox="0 0 24 24"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.44.87-.6 1.25a18.3 18.3 0 0 0-5.5 0 12.6 12.6 0 0 0-.61-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.88 1.52.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.05 19.9 19.9 0 0 0 6 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.22-2a.08.08 0 0 0-.04-.1 13 13 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08 0c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08 0c.12.1.25.2.37.3a.08.08 0 0 1-.01.12c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.1c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.8 19.8 0 0 0 6.02-3.03.08.08 0 0 0 .03-.05c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03zM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.22 0 2.18 1.1 2.16 2.42 0 1.34-.94 2.42-2.16 2.42z"/></svg>
+			</button>
+		</div>
+
+		<!-- 4. Нижняя плашка -->
+		<div class="footer">Made by zrdws ❄️</div>
+	</div>
+</div>
+
+<!-- Тост -->
+<div id="toast"></div>
+
+<script>
+/* ============ СЧЁТЧИК ПРОСМОТРОВ (реальный, через counterapi.dev) ============ */
+(function () {
+	const el = document.getElementById('views');
+	fetch('https://api.counterapi.dev/v1/zrdws_bio/views/up')
+		.then(r => r.json())
+		.then(d => { el.textContent = (d.count ?? d.value ?? '—').toLocaleString('ru-RU'); })
+		.catch(() => { el.textContent = '—'; });
+})();
+
+/* ============ ОВЕРЛЕЙ: клик -> музыка + снег ============ */
+const overlay = document.getElementById('overlay');
+const music = document.getElementById('music');
+let snowStarted = false;
+
+overlay.addEventListener('click', () => {
+	overlay.classList.add('hidden');
+	music.volume = 0.5;
+	music.play().catch(() => {});
+	// на всякий случай пинаем видео-баннер (некоторые браузеры ждут первого клика)
+	const bv = document.getElementById('banner');
+	if (bv && bv.play) bv.play().catch(() => {});
+	startSnow();
+}, { once: true });
+
+/* ============ ПЛЕЕР (пауза/плей) ============ */
+const playerBtn = document.getElementById('playerBtn');
+playerBtn.addEventListener('click', () => {
+	if (music.paused) {
+		music.play().catch(() => {});
+		playerBtn.textContent = '♪';
+	} else {
+		music.pause();
+		playerBtn.textContent = '✕';
+	}
+});
+
+/* ============ DISCORD: копирование ника + тост ============ */
+const toast = document.getElementById('toast');
+let toastTimer;
+document.getElementById('discordBtn').addEventListener('click', () => {
+	const nick = 'voqinu';
+	const show = () => {
+		toast.textContent = 'Copied: ' + nick;
+		toast.classList.add('show');
+		clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+	};
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+		navigator.clipboard.writeText(nick).then(show).catch(show);
+	} else {
+		// фолбэк для старых браузеров
+		const ta = document.createElement('textarea');
+		ta.value = nick;
+		document.body.appendChild(ta);
+		ta.select();
+		try { document.execCommand('copy'); } catch (e) {}
+		document.body.removeChild(ta);
+		show();
+	}
+});
+
+/* ============ СНЕЖИНКИ (Canvas) ============ */
+function startSnow() {
+	if (snowStarted) return;
+	snowStarted = true;
+
+	const canvas = document.getElementById('snow');
+	const ctx = canvas.getContext('2d');
+	let W, H, flakes;
+
+	function resize() {
+		W = canvas.width = window.innerWidth;
+		H = canvas.height = window.innerHeight;
+	}
+	window.addEventListener('resize', resize);
+	resize();
+
+	const COUNT = Math.min(90, Math.floor(W / 14));
+	flakes = Array.from({ length: COUNT }, () => ({
+		x: Math.random() * W,
+		y: Math.random() * H,
+		r: 0.8 + Math.random() * 2.4,        // радиус
+		vy: 0.4 + Math.random() * 1.1,        // скорость падения
+		vx: -0.35 + Math.random() * 0.7,      // лёгкий боковой дрейф
+		o: 0.25 + Math.random() * 0.6,        // прозрачность
+		phase: Math.random() * Math.PI * 2
+	}));
+
+	function tick() {
+		ctx.clearRect(0, 0, W, H);
+		for (const f of flakes) {
+			f.phase += 0.01;
+			f.x += f.vx + Math.sin(f.phase) * 0.3;
+			f.y += f.vy;
+			if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
+			if (f.x > W + 5) f.x = -5;
+			if (f.x < -5) f.x = W + 5;
+			ctx.beginPath();
+			ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+			ctx.fillStyle = 'rgba(255,255,255,' + f.o + ')';
+			ctx.fill();
+		}
+		requestAnimationFrame(tick);
+	}
+	tick();
+}
+</script>
+</body>
+</html>
